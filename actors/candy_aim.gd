@@ -14,9 +14,17 @@ const HAND_OFFSET := Vector3(0.0, 0.4, 0.0)
 @export var max_range := 9.0
 @export var throw_speed := 9.0
 
+var ladder_length := 4.8
+## Where the ladder would end up, or null if that is not being previewed.
+var ladder_preview: LadderPlacement = null
+
 var _dots := MultiMeshInstance3D.new()
 var _marker := MeshInstance3D.new()
 var _material := StandardMaterial3D.new()
+var _ghost := LadderModel.new()
+var _ghost_material := StandardMaterial3D.new()
+var _ghost_length := 0.0
+var _kind := Candy.Kind.LADDER
 
 
 func _ready() -> void:
@@ -36,6 +44,9 @@ func _ready() -> void:
 		instance.material_override = _material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
+	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	add_child(_ghost)
 	hide()
 
 
@@ -45,8 +56,9 @@ func _physics_process(_delta: float) -> void:
 		_draw_preview()
 
 
-func set_color(color: Color) -> void:
-	_material.albedo_color = color
+func set_kind(kind: Candy.Kind) -> void:
+	_kind = kind
+	_material.albedo_color = Candy.COLORS[kind]
 
 
 func get_origin() -> Vector3:
@@ -96,12 +108,28 @@ func _draw_preview() -> void:
 			dot_count += 1
 	# Candy that hits a wall drops straight down.
 	if not landing.is_empty() and (landing["normal"] as Vector3).y < 0.7:
-		var beside_wall: Vector3 = landing["position"] + landing["normal"] * 0.15
+		var beside_wall: Vector3 = landing["position"] + landing["normal"] * Candy.RADIUS
 		landing = _cast_ray(beside_wall, beside_wall + Vector3.DOWN * 30.0)
 	_dots.multimesh.visible_instance_count = dot_count
 	_marker.visible = not landing.is_empty()
 	if _marker.visible:
 		_marker.global_position = landing["position"] + Vector3.UP * 0.04
+	_update_ghost(landing)
+
+
+func _update_ghost(landing: Dictionary) -> void:
+	ladder_preview = null
+	_ghost.visible = _kind == Candy.Kind.LADDER and not landing.is_empty()
+	if not _ghost.visible:
+		return
+	ladder_preview = LadderPlacement.solve(
+		get_world_3d().direct_space_state, landing["position"], get_throw_velocity(), ladder_length)
+	if not is_equal_approx(_ghost_length, ladder_preview.length):
+		_ghost_length = ladder_preview.length
+		_ghost.build(_ghost_length, _ghost_material, false)
+	_ghost.global_transform = ladder_preview.get_final_transform()
+	var is_useless := ladder_preview.outcome == LadderPlacement.Outcome.FLAT
+	_ghost_material.albedo_color = Color(1.0, 0.25, 0.25, 0.4) if is_useless else Color(0.5, 1.0, 0.65, 0.5)
 
 
 func _cast_ray(from: Vector3, to: Vector3) -> Dictionary:

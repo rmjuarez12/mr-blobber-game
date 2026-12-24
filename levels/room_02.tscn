@@ -1,0 +1,204 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/puzzle_level.gd" id="1"]
+[ext_resource type="Script" path="res://objects/solid_block.gd" id="2"]
+[ext_resource type="Script" path="res://objects/pierceable_floor.gd" id="3"]
+[ext_resource type="Script" path="res://objects/gate.gd" id="4"]
+[ext_resource type="Script" path="res://objects/pressure_plate.gd" id="5"]
+[ext_resource type="Script" path="res://objects/spikes.gd" id="6"]
+[ext_resource type="PackedScene" path="res://objects/crate.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://actors/kid.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://actors/blob.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://actors/camera_rig.tscn" id="10"]
+[ext_resource type="Script" path="res://actors/candy_aim.gd" id="11"]
+[ext_resource type="Script" path="res://objects/candy_pouch.gd" id="12"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="13"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.32, 0.5, 0.78, 1)
+sky_horizon_color = Color(0.75, 0.82, 0.9, 1)
+ground_horizon_color = Color(0.75, 0.82, 0.9, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.82, 0.9, 1)
+ambient_light_energy = 0.75
+tonemap_mode = 4
+ssao_enabled = true
+
+[sub_resource type="BoxShape3D" id="PlateShape"]
+size = Vector3(6, 0.12, 2.6)
+
+[sub_resource type="BoxMesh" id="PlateMesh"]
+size = Vector3(6, 0.12, 2.6)
+
+[sub_resource type="CylinderShape3D" id="GoalShape"]
+radius = 1.2
+height = 3.0
+
+[sub_resource type="CylinderMesh" id="GoalMesh"]
+top_radius = 1.2
+bottom_radius = 1.2
+height = 3.0
+
+[sub_resource type="StandardMaterial3D" id="GoalMaterial"]
+albedo_color = Color(0.37, 0.95, 0.55, 0.45)
+transparency = 1
+shading_mode = 0
+
+[node name="Room02" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.08, 0.44, 0)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="StartGround" type="StaticBody3D" parent="."]
+position = Vector3(0.0, -2.0, -1.0)
+script = ExtResource("2")
+size = Vector3(10, 4, 14)
+
+[node name="GapFloor" type="StaticBody3D" parent="."]
+position = Vector3(0.0, -3.5, -9.75)
+script = ExtResource("2")
+size = Vector3(10, 1, 3.5)
+
+[node name="MiddleGround" type="StaticBody3D" parent="."]
+position = Vector3(0.0, -2.0, -16.95)
+script = ExtResource("2")
+size = Vector3(10, 4, 10.9)
+
+[node name="TrenchFloor" type="StaticBody3D" parent="."]
+position = Vector3(0.0, -3.5, -23.2)
+script = ExtResource("2")
+size = Vector3(10, 1, 1.6)
+
+[node name="GoalLedge" type="StaticBody3D" parent="."]
+position = Vector3(0.0, 0.0, -28.0)
+script = ExtResource("2")
+size = Vector3(10, 8, 8)
+
+[node name="LeftWall" type="StaticBody3D" parent="."]
+position = Vector3(-5.5, 3.0, -13.0)
+script = ExtResource("2")
+size = Vector3(1, 14, 40)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="RightWall" type="StaticBody3D" parent="."]
+position = Vector3(5.5, 3.0, -13.0)
+script = ExtResource("2")
+size = Vector3(1, 14, 40)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="BackWall" type="StaticBody3D" parent="."]
+position = Vector3(0.0, 3.0, 6.5)
+script = ExtResource("2")
+size = Vector3(10, 14, 1)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="EndWall" type="StaticBody3D" parent="."]
+position = Vector3(0.0, 3.0, -32.5)
+script = ExtResource("2")
+size = Vector3(10, 14, 1)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="GatePillarLeft" type="StaticBody3D" parent="."]
+position = Vector3(-3.5, 5.0, -17.0)
+script = ExtResource("2")
+size = Vector3(3, 10, 1.0)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="GatePillarRight" type="StaticBody3D" parent="."]
+position = Vector3(3.5, 5.0, -17.0)
+script = ExtResource("2")
+size = Vector3(3, 10, 1.0)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="GateLintel" type="StaticBody3D" parent="."]
+position = Vector3(0.0, 6.75, -17.0)
+script = ExtResource("2")
+size = Vector3(4, 6.5, 1.0)
+color = Color(0.36, 0.41, 0.55, 1)
+
+[node name="Gate" type="StaticBody3D" parent="."]
+position = Vector3(0.0, 1.75, -17.0)
+script = ExtResource("4")
+size = Vector3(4, 3.5, 0.6)
+color = Color(0.88, 0.34, 0.42, 1)
+
+[node name="PressurePlate" type="Area3D" parent="."]
+position = Vector3(0, 0.03, -14)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("5")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PressurePlate"]
+shape = SubResource("PlateShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="PressurePlate"]
+mesh = SubResource("PlateMesh")
+
+[node name="Spikes" type="Area3D" parent="."]
+position = Vector3(0, -2.5, -9.75)
+collision_layer = 0
+collision_mask = 12
+script = ExtResource("6")
+size = Vector3(10, 1, 3)
+
+[node name="TrenchSpikes" type="Area3D" parent="."]
+position = Vector3(0, -2.5, -23.2)
+collision_layer = 0
+collision_mask = 12
+script = ExtResource("6")
+size = Vector3(10, 1, 1)
+
+[node name="Goal" type="Area3D" parent="."]
+position = Vector3(0, 5.5, -29)
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Goal"]
+shape = SubResource("GoalShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Goal"]
+mesh = SubResource("GoalMesh")
+material_override = SubResource("GoalMaterial")
+
+[node name="Crate" parent="." instance=ExtResource("7")]
+position = Vector3(-2.5, 0.55, -3.5)
+
+[node name="Kid" parent="." node_paths=PackedStringArray("view") instance=ExtResource("8")]
+position = Vector3(0, 0.6, 1.5)
+view = NodePath("../CameraRig")
+
+[node name="Blob" parent="." node_paths=PackedStringArray("kid") instance=ExtResource("9")]
+position = Vector3(-1.4, 0.4, 2)
+kid = NodePath("../Kid")
+
+[node name="CameraRig" parent="." node_paths=PackedStringArray("target") instance=ExtResource("10")]
+target = NodePath("../Kid")
+
+[node name="CandyAim" type="Node3D" parent="." node_paths=PackedStringArray("kid", "view")]
+script = ExtResource("11")
+kid = NodePath("../Kid")
+view = NodePath("../CameraRig")
+
+[node name="CandyPouch" type="Node" parent="."]
+script = ExtResource("12")
+counts = Dictionary[int, int]({0: 2, 1: 0, 2: 0})
+
+[node name="Hud" parent="." instance=ExtResource("13")]
+
+[connection signal="body_entered" from="Goal" to="." method="_on_goal_body_entered"]
+[connection signal="body_entered" from="Spikes" to="." method="_on_hazard_body_entered"]
+[connection signal="toggled" from="PressurePlate" to="Gate" method="set_open"]
+[connection signal="body_entered" from="TrenchSpikes" to="." method="_on_hazard_body_entered"]

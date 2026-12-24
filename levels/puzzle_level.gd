@@ -5,6 +5,9 @@ extends Node3D
 const CANDY_SCENE := preload("res://objects/candy.tscn")
 const FALL_LIMIT_Y := -10.0
 
+## The room to go to after this one. Empty if this is the last.
+@export_file("*.tscn") var next_level := ""
+
 var is_solved := false
 
 var _candy: Candy = null
@@ -22,12 +25,16 @@ func _ready() -> void:
 	blob.candy_refused.connect(_on_candy_refused)
 	pouch.changed.connect(_update_hud)
 	view.view_changed.connect(_on_view_changed)
+	candy_aim.ladder_length = blob.ladder_length
 	_update_hud()
 
 
 func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		restart()
+		return
+	if is_solved and not next_level.is_empty() and Input.is_action_just_pressed("next_level"):
+		get_tree().change_scene_to_file.call_deferred(next_level)
 		return
 	if Input.is_action_just_pressed("candy_ladder"):
 		pouch.select(Candy.Kind.LADDER)
@@ -68,6 +75,9 @@ func _throw_candy(throw_velocity: Vector3) -> void:
 	_candy.kind = pouch.selected
 	_candy.position = candy_aim.get_origin()
 	_candy.velocity = throw_velocity
+	var flat_velocity := Vector3(throw_velocity.x, 0.0, throw_velocity.z)
+	# Dropped candy counts as thrown the way the camera faces.
+	_candy.throw_direction = Vector3.FORWARD.rotated(Vector3.UP, view.yaw) if flat_velocity.is_zero_approx() else flat_velocity
 	add_child(_candy)
 	blob.seek(_candy)
 
@@ -92,7 +102,7 @@ func _remove_candy() -> void:
 
 func _update_hud() -> void:
 	hud.show_pouch(pouch)
-	candy_aim.set_color(Candy.COLORS[pouch.selected])
+	candy_aim.set_kind(pouch.selected)
 
 
 func _on_view_changed(is_first_person: bool) -> void:
@@ -119,4 +129,4 @@ func _on_hazard_body_entered(body: Node3D) -> void:
 func _on_goal_body_entered(body: Node3D) -> void:
 	if body == kid:
 		is_solved = true
-		hud.show_message("Solved! Press R to play again.")
+		hud.show_message("Solved! Press R to play again." if next_level.is_empty() else "Solved! Press Enter for the next room.")

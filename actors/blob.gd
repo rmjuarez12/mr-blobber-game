@@ -20,8 +20,7 @@ const TURN_RATE := 10.0
 @export var hop_cooldown := 0.6
 @export var seek_timeout := 4.0
 @export_group("Forms")
-@export var ladder_height := 4.8
-@export var ladder_wall_reach := 1.3
+@export var ladder_length := 4.8
 @export var hole_width := 2.2
 @export var parachute_reach := 5.0
 
@@ -67,7 +66,14 @@ func seek(candy: Candy) -> void:
 
 func stop_seeking() -> void:
 	_candy = null
-	state = State.FOLLOW
+	if _ladder != null:
+		_remove_ladder()
+	_enter_state(State.FOLLOW)
+
+
+## The ladder he currently is, or null.
+func get_ladder() -> Ladder:
+	return _ladder
 
 
 ## Turns back into a blob at the end of the form nearest the kid.
@@ -76,14 +82,7 @@ func change_back() -> String:
 	var new_velocity := Vector3.ZERO
 	match state:
 		State.LADDER:
-			var top_y := _ladder.get_top_y()
-			if kid.global_position.y > (top_y + global_position.y) * 0.5:
-				global_position.y = top_y + HALF_HEIGHT
-				# Hop towards the kid so he lands on the ledge beside the ladder.
-				new_velocity = _get_flat_offset(kid.global_position).normalized() * 4.5
-				new_velocity.y = 5.0
-			_ladder.queue_free()
-			_ladder = null
+			new_velocity = _leave_ladder()
 		State.HOLE:
 			if not _floor.close_hole():
 				return "Something is still in the hole!"
@@ -150,6 +149,10 @@ func _eat() -> void:
 	match _candy.kind:
 		Candy.Kind.LADDER:
 			_become_ladder()
+			if _ladder.placement.outcome == LadderPlacement.Outcome.FLAT:
+				# Not used up: it goes back to the kid once he has fallen over.
+				_candy.hide()
+				return
 		Candy.Kind.HOLE:
 			var floor_below := _find_pierceable_floor()
 			if floor_below == null:
@@ -181,40 +184,60 @@ func _refuse(reason: String) -> void:
 	candy_refused.emit(refused, reason)
 
 
-## Leans on the nearest wall if there is one, otherwise stands facing away from the kid.
+## Stands up where the candy landed and tips over the way it was thrown.
 func _become_ladder() -> void:
-	var direction := _snap_to_axis(_get_flat_offset(kid.global_position) * -1.0)
-	var wall_distance := ladder_wall_reach
-	var is_against_wall := false
-	for candidate: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-		var wall := _cast_ray(global_position + candidate * ladder_wall_reach)
-		if wall.is_empty():
-			continue
-		var distance := global_position.distance_to(wall["position"])
-		if distance < wall_distance:
-			wall_distance = distance
-			direction = candidate
-			is_against_wall = true
-
-	var height := ladder_height
-	var ceiling := _cast_ray(global_position + Vector3.UP * (ladder_height - HALF_HEIGHT))
-	if not ceiling.is_empty():
-		height = (ceiling["position"] as Vector3).y - global_position.y + HALF_HEIGHT
+	var floor_point := _candy.global_position + Vector3.DOWN * Candy.RADIUS
+	global_position = floor_point + Vector3.UP * HALF_HEIGHT
 	_ladder = Ladder.new()
-	_ladder.height = height
-	_ladder.climb_direction = direction
-	_ladder.is_against_wall = is_against_wall
-	_ladder.position = Vector3.DOWN * HALF_HEIGHT
-	if is_against_wall:
-		_ladder.position += direction * wall_distance
+	_ladder.placement = LadderPlacement.solve(
+		get_world_3d().direct_space_state, floor_point, _candy.throw_direction, ladder_length)
+	_ladder.settled.connect(_on_ladder_settled)
 	add_child(_ladder)
 	_enter_state(State.LADDER)
 
 
-func _snap_to_axis(direction: Vector3) -> Vector3:
-	if absf(direction.x) > absf(direction.z):
-		return Vector3(signf(direction.x), 0.0, 0.0)
-	return Vector3(0.0, 0.0, -1.0 if direction.z <= 0.0 else 1.0)
+## Moves to the end of the ladder nearest the kid. Returns the velocity to leave with.
+func _leave_ladder() -> Vector3:
+	var ends: Array[Vector3] = [_ladder.placement.start, _ladder.placement.pivot, _ladder.placement.get_tip()]
+	if not _ladder.is_settled():
+		ends.resize(1)
+	var nearest := ends[0]
+	for end in ends:
+		if kid.global_position.distance_squared_to(end) < kid.global_position.distance_squared_to(nearest):
+			nearest = end
+	var is_high_end := _ladder.is_climbable() and nearest.is_equal_approx(_ladder.get_top())
+	var new_position := nearest + Vector3.UP * (HALF_HEIGHT + 0.05)
+	if not _is_free(new_position):
+		new_position -= _ladder.get_climb_direction() * HALF_HEIGHT
+	global_position = new_position
+	_remove_ladder()
+	if not is_high_end:
+		return Vector3.ZERO
+	# Hop towards the kid so he lands on the ledge beside the ladder.
+	return _get_flat_offset(kid.global_position).normalized() * 4.5 + Vector3.UP * 5.0
+
+
+func _remove_ladder() -> void:
+	_ladder.queue_free()
+	_ladder = null
+
+
+func _on_ladder_settled() -> void:
+	if _ladder.placement.outcome != LadderPlacement.Outcome.FLAT:
+		return
+	_remove_ladder()
+	_enter_state(State.FOLLOW)
+	_refuse("Blob had nothing to lean on and fell flat.")
+
+
+func _is_free(at: Vector3) -> bool:
+	var sphere := SphereShape3D.new()
+	sphere.radius = HALF_HEIGHT - 0.02
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform.origin = at
+	query.collision_mask = WORLD_MASK
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _find_pierceable_floor() -> PierceableFloor:

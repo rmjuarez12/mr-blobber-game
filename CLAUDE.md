@@ -13,6 +13,8 @@ The project is developed using Godot 4.8 and GDScript.
 - The camera is third person so Blob's transformations stay visible. Aiming moves it over the shoulder and shows where the candy will land.
 - First person (toggle_view) exists only as a test option for comparison.
 - Always tell the player what each candy does. The puzzle is how to use it.
+- The ladder tips over in the direction the candy was thrown, then leans, bridges, hangs or falls flat. The same throw must always give the same result, so keep its motion scripted, not simulated.
+- The aiming ghost and the real ladder share LadderPlacement, so they cannot disagree.
 - Each level gives a limited amount of each candy.
 - The blob holds one form at a time and must be called back before eating again.
 - The blob is a character: he follows the kid, walks to candy to eat it, and can be separated from the kid.
@@ -54,5 +56,5 @@ The project is developed using Godot 4.8 and GDScript.
 - Test gameplay changes inside the Godot editor.
 - Check for script errors and runtime errors.
 - Preserve existing functionality when modifying systems.
-- Run the room 01 playthrough with `godot --headless --fixed-fps 60 --path . --script res://tests/test_room_01.gd`.
+- Run a room's tests with `godot --headless --fixed-fps 60 --path . --script res://tests/test_room_01.gd` (and `test_room_02.gd`).
 - After `--`, `test=<name>` runs a single test. Run independent tests in parallel.

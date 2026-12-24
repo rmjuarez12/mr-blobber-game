@@ -1,41 +1,19 @@
-extends SceneTree
-## Plays room 01 from start to goal through the real input actions.
+extends "res://tests/room_test.gd"
 ## godot --headless --fixed-fps 60 --path . --script res://tests/test_room_01.gd
-## Options after "--": test=<name> runs one test, so tests can run in parallel.
-## shots=<folder> saves screenshots (needs a run without --headless).
-
-const ROOM := "res://levels/room_01.tscn"
-const TESTS: Array[String] = ["test_solution", "test_first_person", "test_free_ladder", "test_refunds", "test_gap_needs_parachute", "test_restart"]
-
-var passed := 0
-var failed := 0
-var room: PuzzleLevel
 
 
-func _initialize() -> void:
-	await process_frame
-	var only := _get_option("test")
-	for test in TESTS:
-		if only.is_empty() or only == test:
-			await _load_room()
-			await call(test)
-			_release_all()
-	if passed + failed == 0:
-		check(false, "no test named " + only)
-	print("Results: %d passed, %d failed" % [passed, failed])
-	quit(1 if failed > 0 else 0)
+func _get_room_path() -> String:
+	return "res://levels/room_01.tscn"
+
+
+func _get_tests() -> Array[String]:
+	return ["test_solution", "test_first_person", "test_hanging_ladder", "test_refunds", "test_gap_needs_parachute", "test_restart", "test_next_room"]
 
 
 func test_solution() -> void:
 	await _shot("1_start")
 	# Ladder: throw at the foot of the ledge, walk into it to climb, call Blob up.
-	Input.action_press("aim")
-	await _aim_at(Vector3(0.0, 0.0, -9.8))
-	await _shot("2_aim")
-	await _tap("throw_candy")
-	Input.action_release("aim")
-	check(await _until(func() -> bool: return room.blob.state == Blob.State.LADDER), "blob becomes a ladder")
-	_look_forward()
+	await _throw_ladder(Vector3(0.0, 0.0, -9.0))
 	Input.action_press("move_forward")
 	check(await _until(func() -> bool: return room.kid.position.y > 3.0), "kid climbs the ladder")
 	await _shot("3_ladder")
@@ -94,20 +72,6 @@ func test_first_person() -> void:
 	check(Vector2(room.blob.position.x - 2.0, room.blob.position.z + 7.0).length() < 0.3, "first-person throw lands where aimed")
 
 
-func test_free_ladder() -> void:
-	# A ladder with no wall beside it can be climbed to the top, and back down.
-	await _aim_at(Vector3(0.0, 0.0, -5.0))
-	await _tap("throw_candy")
-	check(await _until(func() -> bool: return room.blob.state == Blob.State.LADDER), "blob stands as a free ladder")
-	_look_forward()
-	Input.action_press("move_forward")
-	check(await _until(func() -> bool: return room.kid.get_feet_y() > 4.4), "kid climbs a free ladder")
-	Input.action_release("move_forward")
-	await _wait(5)
-	Input.action_press("move_back")
-	check(await _until(func() -> bool: return room.kid.is_on_floor()), "kid comes back down")
-
-
 func test_refunds() -> void:
 	await _tap("candy_hole")
 	await _tap("throw_candy")
@@ -140,82 +104,26 @@ func _is_gone_or_solved(room_id: int) -> bool:
 	return not is_instance_id_valid(room_id) or (instance_from_id(room_id) as PuzzleLevel).is_solved
 
 
-func check(condition: bool, label: String) -> void:
-	if condition:
-		passed += 1
-		print("ok    ", label)
-	else:
-		failed += 1
-		printerr("FAIL  %s (kid %s, blob %s state %d)" % [label, room.kid.position, room.blob.position, room.blob.state] if is_instance_valid(room) else "FAIL  " + label)
+func test_hanging_ladder() -> void:
+	# The pit is too wide to bridge, so Blob swings down over the edge.
+	await _start_at(Vector3(0.0, 4.6, -24.2))
+	await _throw_ladder(Vector3(0.0, 4.0, -25.6))
+	check(room.blob.get_ladder().placement.outcome == LadderPlacement.Outcome.HANG, "ladder hangs over the edge")
+	await _shot("8_hang")
+	Input.action_press("move_forward")
+	check(await _until(func() -> bool: return room.kid.position.y < 2.0), "kid climbs down over the edge")
+	Input.action_release("move_forward")
+	await _wait(30)
+	check(room.kid.position.y > 1.0, "kid holds on to the ladder")
+	Input.action_press("move_back")
+	check(await _until(func() -> bool: return room.kid.is_on_floor() and room.kid.position.y > 4.5), "kid climbs back up")
 
 
-func _load_room() -> void:
-	change_scene_to_file(ROOM)
-	await _wait(3)
-	room = current_scene as PuzzleLevel
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# Keep the real mouse from turning the camera when a window is open.
-	room.view.set_process_unhandled_input(false)
-	await _wait(10)
-
-
-func _look_forward() -> void:
-	room.view.yaw = 0.0
-	room.view.pitch = deg_to_rad(-22.0)
-
-
-## Turns the camera until the point is in the middle of the screen.
-func _aim_at(point: Vector3) -> void:
-	for i in 60:
-		var direction := room.view.camera.global_position.direction_to(point)
-		room.view.yaw = atan2(-direction.x, -direction.z)
-		room.view.pitch = asin(direction.y)
-		await physics_frame
-
-
-func _wait(frames: int) -> void:
-	for i in frames:
-		await physics_frame
-
-
-func _until(condition: Callable, max_frames := 600) -> bool:
-	for i in max_frames:
-		if condition.call():
-			return true
-		await physics_frame
-	return false
-
-
-func _hold(action: String, condition: Callable) -> void:
-	Input.action_press(action)
-	await _until(condition)
-	Input.action_release(action)
-	await _wait(12)
-
-
-func _tap(action: String) -> void:
-	await physics_frame
-	Input.action_press(action)
-	await _wait(2)
-	Input.action_release(action)
-	await _wait(2)
-
-
-func _release_all() -> void:
-	for action in InputMap.get_actions():
-		Input.action_release(action)
-
-
-func _get_option(option: String) -> String:
-	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with(option + "="):
-			return argument.trim_prefix(option + "=")
-	return ""
-
-
-func _shot(label: String) -> void:
-	var folder := _get_option("shots")
-	if folder.is_empty() or DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(folder.path_join(label + ".png"))
+func test_next_room() -> void:
+	await _tap("next_level")
+	await _wait(5)
+	check(current_scene.name == "Room01", "the next room stays locked until this one is solved")
+	room.kid.position = (room.get_node("Goal") as Node3D).position
+	check(await _until(func() -> bool: return room.is_solved), "touching the goal solves the room")
+	await _tap("next_level")
+	check(await _until(func() -> bool: return current_scene != null and current_scene.name == "Room02"), "Enter opens the next room")

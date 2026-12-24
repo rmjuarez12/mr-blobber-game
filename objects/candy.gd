@@ -5,6 +5,7 @@ extends CharacterBody3D
 enum Kind { LADDER, HOLE, PARACHUTE }
 
 const GRAVITY := 25.0
+const RADIUS := 0.15
 const COLORS: Dictionary[Kind, Color] = {
 	Kind.LADDER: Color("ffd23f"),
 	Kind.HOLE: Color("b36bff"),
@@ -12,6 +13,8 @@ const COLORS: Dictionary[Kind, Color] = {
 }
 
 var kind := Kind.LADDER
+## Horizontal direction it was thrown in. Decides which way a ladder falls.
+var throw_direction := Vector3.FORWARD
 
 
 func _ready() -> void:

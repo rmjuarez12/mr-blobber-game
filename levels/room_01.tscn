@@ -53,6 +53,7 @@ shading_mode = 0
 
 [node name="Room01" type="Node3D"]
 script = ExtResource("1")
+next_level = "res://levels/room_02.tscn"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
