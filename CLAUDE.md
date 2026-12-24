@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Mr Blobber is a 2D side-view puzzle platformer about a kid and their blob friend.
+Mr Blobber is a 3D third-person puzzle platformer about a kid and their blob friend.
 The kid feeds the blob candy, and each candy turns the blob into a different object
 (ladder, hole, parachute, with more to come) that helps the pair get through a level.
 The project is developed using Godot 4.8 and GDScript.
@@ -10,6 +10,8 @@ The project is developed using Godot 4.8 and GDScript.
 ## Game Design
 
 - Movement is free platforming with forgiving jumps. Difficulty comes from thinking, not dexterity.
+- The camera is third person so Blob's transformations stay visible. Aiming moves it over the shoulder and shows where the candy will land.
+- First person (toggle_view) exists only as a test option for comparison.
 - Always tell the player what each candy does. The puzzle is how to use it.
 - Each level gives a limited amount of each candy.
 - The blob holds one form at a time and must be called back before eating again.

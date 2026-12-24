@@ -1,26 +1,30 @@
 class_name Candy
-extends CharacterBody2D
+extends CharacterBody3D
 ## A thrown candy. It lands, and the blob walks over to eat it.
 
 enum Kind { LADDER, HOLE, PARACHUTE }
 
+const GRAVITY := 25.0
 const COLORS: Dictionary[Kind, Color] = {
 	Kind.LADDER: Color("ffd23f"),
 	Kind.HOLE: Color("b36bff"),
 	Kind.PARACHUTE: Color("ff7f50"),
 }
 
-@export var gravity := 1200.0
-
 var kind := Kind.LADDER
 
 
+func _ready() -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = COLORS[kind]
+	material.emission_enabled = true
+	material.emission = COLORS[kind] * 0.4
+	($MeshInstance3D as MeshInstance3D).material_override = material
+
+
 func _physics_process(delta: float) -> void:
-	velocity.y += gravity * delta
+	velocity.y -= GRAVITY * delta
 	move_and_slide()
-	if is_on_floor():
+	if is_on_floor() or is_on_wall():
 		velocity.x = 0.0
-
-
-func _draw() -> void:
-	draw_circle(Vector2.ZERO, 6.0, COLORS[kind])
+		velocity.z = 0.0

@@ -12,7 +12,7 @@ func set_open(value: bool) -> void:
 	_rebuild.call_deferred()
 
 
-func _get_solid_rects() -> Array[Rect2]:
+func _get_solid_boxes() -> Array[AABB]:
 	if _is_open:
 		return []
 	return super()

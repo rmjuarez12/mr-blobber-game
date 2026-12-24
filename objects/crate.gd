@@ -1,24 +1,19 @@
 class_name Crate
-extends CharacterBody2D
+extends CharacterBody3D
 ## A heavy box. The kid can push it, and it falls through holes.
 
-@export var gravity := 1200.0
+@export var gravity := 25.0
 
-var _push_velocity := 0.0
+var _push_velocity := Vector3.ZERO
 
 
-func push(horizontal_velocity: float) -> void:
+func push(horizontal_velocity: Vector3) -> void:
 	_push_velocity = horizontal_velocity
 
 
 func _physics_process(delta: float) -> void:
-	velocity.x = _push_velocity
-	_push_velocity = 0.0
-	velocity.y += gravity * delta
+	velocity.x = _push_velocity.x
+	velocity.z = _push_velocity.z
+	_push_velocity = Vector3.ZERO
+	velocity.y -= gravity * delta
 	move_and_slide()
-
-
-func _draw() -> void:
-	var rect := Rect2(-20.0, -20.0, 40.0, 40.0)
-	draw_rect(rect, Color("a9713f"))
-	draw_rect(rect.grow(-3.0), Color("6e4626"), false, 4.0)

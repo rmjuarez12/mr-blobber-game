@@ -5,7 +5,7 @@ extends SceneTree
 ## shots=<folder> saves screenshots (needs a run without --headless).
 
 const ROOM := "res://levels/room_01.tscn"
-const TESTS: Array[String] = ["test_solution", "test_refunds", "test_gap_needs_parachute", "test_restart"]
+const TESTS: Array[String] = ["test_solution", "test_first_person", "test_free_ladder", "test_refunds", "test_gap_needs_parachute", "test_restart"]
 
 var passed := 0
 var failed := 0
@@ -28,50 +28,84 @@ func _initialize() -> void:
 
 func test_solution() -> void:
 	await _shot("1_start")
-	# Ladder: throw at the ledge, climb it, step off, call Blob up.
-	await _hold("move_right", func() -> bool: return room.kid.position.x >= 130.0)
+	# Ladder: throw at the foot of the ledge, walk into it to climb, call Blob up.
+	Input.action_press("aim")
+	await _aim_at(Vector3(0.0, 0.0, -9.8))
+	await _shot("2_aim")
 	await _tap("throw_candy")
+	Input.action_release("aim")
 	check(await _until(func() -> bool: return room.blob.state == Blob.State.LADDER), "blob becomes a ladder")
-	await _hold("move_right", func() -> bool: return room.kid.position.x >= room.blob.position.x - 4.0)
-	Input.action_press("climb_up")
-	check(await _until(func() -> bool: return room.kid.position.y < 402.0), "kid climbs the ladder")
-	await _shot("2_ladder")
-	Input.action_press("move_right")
-	check(await _until(func() -> bool: return room.kid.position.x > 270.0 and room.kid.is_on_floor()), "kid steps onto the ledge")
+	_look_forward()
+	Input.action_press("move_forward")
+	check(await _until(func() -> bool: return room.kid.position.y > 3.0), "kid climbs the ladder")
+	await _shot("3_ladder")
+	check(await _until(func() -> bool: return room.kid.position.z < -11.5 and room.kid.is_on_floor()), "kid steps onto the ledge")
 	_release_all()
 	await _tap("call_blob")
-	check(await _until(func() -> bool: return room.blob.is_on_floor() and room.blob.position.y < 430.0), "blob joins the kid on the ledge")
+	check(await _until(func() -> bool: return room.blob.is_on_floor() and room.blob.position.y > 4.0), "blob joins the kid on the ledge")
 
 	# Hole: throw past the crate, then push the crate in.
-	await _hold("move_right", func() -> bool: return room.kid.position.x >= 380.0)
+	await _hold("move_forward", func() -> bool: return room.kid.position.z <= -14.0)
 	await _tap("candy_hole")
+	await _aim_at(Vector3(0.0, 4.0, -19.0))
 	await _tap("throw_candy")
 	check(await _until(func() -> bool: return room.blob.state == Blob.State.HOLE), "blob becomes a hole")
+	check(Vector2(room.blob.position.x, room.blob.position.z + 19.0).length() < 0.3, "candy lands where the camera points")
+	_look_forward()
 	var crate: Crate = room.get_node("Crate")
-	await _hold("move_right", func() -> bool: return crate.position.y > 420.0)
-	check(await _until(func() -> bool: return crate.position.y > 575.0), "crate drops through the hole")
+	await _hold("move_forward", func() -> bool: return crate.position.y < 4.2)
+	check(await _until(func() -> bool: return crate.position.y < 1.0), "crate drops through the hole")
 	await _wait(10)
 	check((room.get_node("PressurePlate") as PressurePlate).is_pressed(), "crate holds the plate down")
-	await _shot("3_hole")
+	await _shot("4_hole")
 	await _tap("call_blob")
-	check(room.blob.state == Blob.State.FOLLOW and room.blob.position.y < 430.0, "blob closes the hole on the kid's side")
+	check(room.blob.state == Blob.State.FOLLOW and room.blob.position.y > 4.0, "blob closes the hole on the kid's side")
 
-	# Parachute: drop it at the kid's feet, walk through the gate and glide.
-	await _hold("move_right", func() -> bool: return room.kid.position.x >= 725.0)
-	check(room.kid.position.x >= 720.0, "gate is open")
+	# Parachute: drop it at the kid's feet beyond the gate and glide.
+	await _hold("move_forward", func() -> bool: return room.kid.position.z <= -24.8)
+	check(room.kid.position.z <= -24.7, "gate is open")
 	await _wait(60)
 	await _tap("candy_parachute")
-	Input.action_press("climb_down")
-	await _tap("throw_candy")
-	Input.action_release("climb_down")
+	await _tap("drop_candy")
 	check(await _until(func() -> bool: return room.kid.is_gliding), "blob becomes a parachute")
-	Input.action_press("move_right")
-	await _until(func() -> bool: return room.kid.position.x > 755.0)
-	Input.action_press("jump")
-	await _until(func() -> bool: return room.kid.position.x > 900.0)
-	await _shot("4_parachute")
-	check(await _until(func() -> bool: return room.is_solved), "kid glides to the goal")
-	await _shot("5_solved")
+	Input.action_press("move_forward")
+	await _until(func() -> bool: return room.kid.position.z < -30.0)
+	await _shot("5_parachute")
+	check(await _until(func() -> bool: return room.is_solved), "kid glides to the goal without needing to jump")
+	await _shot("6_solved")
+
+
+func test_first_person() -> void:
+	var press := InputEventAction.new()
+	press.action = "toggle_view"
+	press.pressed = true
+	room.view.set_process_unhandled_input(true)
+	Input.parse_input_event(press)
+	await _wait(5)
+	room.view.set_process_unhandled_input(false)
+	await _wait(55)
+	check(room.view.is_first_person, "V switches to first person")
+	check(room.view.camera.global_position.distance_to(room.kid.global_position) < 0.7, "camera sits at the kid's eyes")
+	Input.action_press("aim")
+	await _aim_at(Vector3(2.0, 0.0, -7.0))
+	await _shot("7_first_person")
+	await _tap("throw_candy")
+	check(await _until(func() -> bool: return room.blob.state == Blob.State.LADDER), "throwing works in first person")
+	check(Vector2(room.blob.position.x - 2.0, room.blob.position.z + 7.0).length() < 0.3, "first-person throw lands where aimed")
+
+
+func test_free_ladder() -> void:
+	# A ladder with no wall beside it can be climbed to the top, and back down.
+	await _aim_at(Vector3(0.0, 0.0, -5.0))
+	await _tap("throw_candy")
+	check(await _until(func() -> bool: return room.blob.state == Blob.State.LADDER), "blob stands as a free ladder")
+	_look_forward()
+	Input.action_press("move_forward")
+	check(await _until(func() -> bool: return room.kid.get_feet_y() > 4.4), "kid climbs a free ladder")
+	Input.action_release("move_forward")
+	await _wait(5)
+	Input.action_press("move_back")
+	check(await _until(func() -> bool: return room.kid.is_on_floor()), "kid comes back down")
 
 
 func test_refunds() -> void:
@@ -87,10 +121,10 @@ func test_refunds() -> void:
 func test_gap_needs_parachute() -> void:
 	# Track the room by id: it is freed when the level restarts.
 	var first_room_id := room.get_instance_id()
-	room.kid.position = Vector2(720.0, 406.0)
+	room.kid.position = Vector3(0.0, 4.6, -23.9)
 	await _wait(3)
-	Input.action_press("move_right")
-	await _until(func() -> bool: return room.kid.position.x > 765.0)
+	Input.action_press("move_forward")
+	await _until(func() -> bool: return room.kid.position.z < -26.0)
 	Input.action_press("jump")
 	var restarted := await _until(func() -> bool: return _is_gone_or_solved(first_room_id))
 	check(restarted and not is_instance_id_valid(first_room_id), "a plain running jump lands in the spikes and restarts")
@@ -119,7 +153,24 @@ func _load_room() -> void:
 	change_scene_to_file(ROOM)
 	await _wait(3)
 	room = current_scene as PuzzleLevel
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# Keep the real mouse from turning the camera when a window is open.
+	room.view.set_process_unhandled_input(false)
 	await _wait(10)
+
+
+func _look_forward() -> void:
+	room.view.yaw = 0.0
+	room.view.pitch = deg_to_rad(-22.0)
+
+
+## Turns the camera until the point is in the middle of the screen.
+func _aim_at(point: Vector3) -> void:
+	for i in 60:
+		var direction := room.view.camera.global_position.direction_to(point)
+		room.view.yaw = atan2(-direction.x, -direction.z)
+		room.view.pitch = asin(direction.y)
+		await physics_frame
 
 
 func _wait(frames: int) -> void:
