@@ -97,7 +97,9 @@ func _draw_preview() -> void:
 	for step in MAX_STEPS:
 		velocity.y -= Candy.GRAVITY * STEP
 		var next := point + velocity * STEP
-		landing = _cast_ray(point, next)
+		# Reach ahead by the candy's radius. Without it, a step that ends exactly
+		# on the floor can miss it, and the next one starts underneath.
+		landing = _cast_ray(point, next + velocity.normalized() * Candy.RADIUS)
 		if not landing.is_empty():
 			break
 		point = next

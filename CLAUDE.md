@@ -17,6 +17,7 @@ The project is developed using Godot 4.8 and GDScript.
 - The aiming ghost and the real ladder share LadderPlacement, so they cannot disagree.
 - Each level gives a limited amount of each candy.
 - The blob holds one form at a time and must be called back before eating again.
+- The blob climbs walls to reach the kid on a ledge above him. He never climbs to reach candy. Gates, wide gaps and ceilings can still separate them.
 - The blob is a character: he follows the kid, walks to candy to eat it, and can be separated from the kid.
 - Restarting is instant, and candy the blob could not use is returned.
 - The idea is inspired by A Boy and His Blob. Keep names, characters, art and levels original.

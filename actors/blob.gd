@@ -5,7 +5,7 @@ extends CharacterBody3D
 signal candy_eaten(candy: Candy)
 signal candy_refused(candy: Candy, reason: String)
 
-enum State { FOLLOW, SEEK_CANDY, LADDER, HOLE, PARACHUTE }
+enum State { FOLLOW, SEEK_CANDY, LADDER, HOLE, PARACHUTE, CLIMBING }
 
 const HALF_HEIGHT := 0.4
 const WORLD_MASK := 1
@@ -19,6 +19,11 @@ const TURN_RATE := 10.0
 @export var follow_distance := 1.8
 @export var hop_cooldown := 0.6
 @export var seek_timeout := 4.0
+@export_group("Wall climbing")
+## How far above him the kid must be before he climbs instead of only hopping.
+@export var climb_min_height := 0.8
+@export var climb_max_height := 6.0
+@export var climb_speed := 3.5
 @export_group("Forms")
 @export var ladder_length := 4.8
 @export var hole_width := 2.2
@@ -32,6 +37,8 @@ var _floor: PierceableFloor = null
 var _seek_left := 0.0
 var _hop_wait := 0.0
 var _safe_position := Vector3.ZERO
+var _climb_direction := Vector3.ZERO
+var _climb_start_y := 0.0
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _body_model: Node3D = $BodyModel
@@ -47,11 +54,16 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	match state:
 		State.FOLLOW:
-			_walk_towards(kid.global_position, follow_distance, delta)
+			_follow_kid(delta)
+		State.CLIMBING:
+			_climb_wall()
 		State.SEEK_CANDY:
 			_seek_candy(delta)
 		State.PARACHUTE:
 			global_position = kid.global_position + PARACHUTE_OFFSET
+	# Stretch thin while climbing.
+	var target_scale := Vector3(0.8, 1.3, 0.8) if state == State.CLIMBING else Vector3.ONE
+	_body_model.scale = _body_model.scale.lerp(target_scale, 1.0 - exp(-12.0 * delta))
 
 
 func is_transformed() -> bool:
@@ -101,9 +113,47 @@ func change_back() -> String:
 
 
 func return_to_safe_ground() -> void:
+	# The room may have restarted since this was requested.
+	if not is_inside_tree():
+		return
 	global_position = _safe_position
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
+
+
+func _follow_kid(delta: float) -> void:
+	var is_kid_above := kid.is_on_floor() and kid.get_feet_y() - _get_feet_y() > climb_min_height
+	# Go right up to the wall when the kid is on top of it.
+	_walk_towards(kid.global_position, 0.3 if is_kid_above else follow_distance, delta)
+	# He hops first. If that was not enough, he grabs the wall on the way down.
+	if not is_kid_above or is_on_floor() or not is_on_wall_only() or velocity.y > 0.0:
+		return
+	var into_wall := -get_wall_normal()
+	into_wall.y = 0.0
+	into_wall = into_wall.normalized()
+	# Only climb walls between him and the kid, not ones he brushes past.
+	if into_wall.dot(_get_flat_offset(kid.global_position).normalized()) < 0.5:
+		return
+	_climb_direction = into_wall
+	_climb_start_y = global_position.y
+	_enter_state(State.CLIMBING)
+
+
+func _climb_wall() -> void:
+	velocity = _climb_direction + Vector3.UP * climb_speed
+	move_and_slide()
+	if is_on_ceiling() or global_position.y - _climb_start_y > climb_max_height:
+		# Nowhere to go: let go and drop back down.
+		velocity = Vector3.ZERO
+		_enter_state(State.FOLLOW)
+	elif not is_on_wall():
+		# Over the top: a small hop onto the ledge.
+		velocity = _climb_direction * 3.0 + Vector3.UP * 3.5
+		_enter_state(State.FOLLOW)
+
+
+func _get_feet_y() -> float:
+	return global_position.y - HALF_HEIGHT
 
 
 func _walk_towards(target: Vector3, stop_distance: float, delta: float) -> void:

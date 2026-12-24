@@ -7,7 +7,7 @@ func _get_room_path() -> String:
 
 
 func _get_tests() -> Array[String]:
-	return ["test_solution", "test_first_person", "test_hanging_ladder", "test_refunds", "test_gap_needs_parachute", "test_restart", "test_next_room"]
+	return ["test_solution", "test_first_person", "test_hanging_ladder", "test_refunds", "test_gap_needs_parachute", "test_restart", "test_next_room", "test_blob_climbs_wall"]
 
 
 func test_solution() -> void:
@@ -127,3 +127,21 @@ func test_next_room() -> void:
 	check(await _until(func() -> bool: return room.is_solved), "touching the goal solves the room")
 	await _tap("next_level")
 	check(await _until(func() -> bool: return current_scene != null and current_scene.name == "Room02"), "Enter opens the next room")
+
+
+func test_blob_climbs_wall() -> void:
+	# Kid well back on the ledge, then right at its edge.
+	for kid_z: float in [-13.0, -10.4]:
+		room.kid.position = Vector3(0.0, 4.6, kid_z)
+		room.blob.position = Vector3(1.0, 0.4, -6.0)
+		check(await _until(func() -> bool: return room.blob.state == Blob.State.CLIMBING), "blob climbs when the kid is on the ledge")
+		await _shot("9_blob_climbs")
+		check(await _until(_is_blob_on_ledge, 300), "blob reaches the ledge")
+	# With the kid on his level, he must leave walls alone.
+	room.kid.position = Vector3(4.6, 0.6, -9.6)
+	room.blob.position = Vector3(-4.0, 0.4, -9.0)
+	check(not await _until(func() -> bool: return room.blob.state == Blob.State.CLIMBING, 180), "blob does not climb without a reason")
+
+
+func _is_blob_on_ledge() -> bool:
+	return room.blob.is_on_floor() and room.blob.position.y > 4.3

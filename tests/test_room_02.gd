@@ -7,7 +7,7 @@ func _get_room_path() -> String:
 
 
 func _get_tests() -> Array[String]:
-	return ["test_solution", "test_too_far_from_ledge", "test_falls_flat", "test_crate_needs_bridge"]
+	return ["test_solution", "test_too_far_from_ledge", "test_falls_flat", "test_crate_needs_bridge", "test_blob_follows_after_ramp", "test_preview_never_vanishes"]
 
 
 func test_solution() -> void:
@@ -67,3 +67,33 @@ func test_crate_needs_bridge() -> void:
 	await _hold("move_left", func() -> bool: return room.kid.position.x < -2.2)
 	Input.action_press("move_forward")
 	check(await _until(func() -> bool: return crate.position.y < -1.0), "without a bridge the crate falls into the gap")
+
+
+func test_blob_follows_after_ramp() -> void:
+	# Walk up a shallow ladder and jump to the ledge from its end, across the spikes.
+	await _start_at(Vector3(0.0, 0.6, -18.4))
+	await _throw_ladder(Vector3(0.0, 0.0, -20.2))
+	check(room.blob.get_ladder().placement.is_walkable(), "ladder is a ramp to walk on")
+	Input.action_press("move_forward")
+	await _until(func() -> bool: return room.kid.position.z < -23.5)
+	Input.action_press("jump")
+	check(await _until(func() -> bool: return room.kid.is_on_floor() and room.kid.position.y > 4.5), "kid jumps from the ramp to the ledge")
+	_release_all()
+	await _tap("call_blob")
+	check(await _until(func() -> bool: return room.blob.is_on_floor() and room.blob.position.y > 4.3, 360), "blob climbs up to the kid")
+	await _shot("r2_5_reunited")
+
+
+func test_preview_never_vanishes() -> void:
+	await _start_at(Vector3(0.0, 0.6, -18.4))
+	Input.action_press("aim")
+	await _aim_at(Vector3(0.0, 0.0, -19.6))
+	var missing := 0
+	var samples := 400
+	for i in samples:
+		var point := Vector3(0.0, 0.0, lerpf(-19.6, -22.2, float(i) / samples))
+		room.view.pitch = asin(room.view.camera.global_position.direction_to(point).y)
+		await _wait(1)
+		if room.candy_aim.ladder_preview == null:
+			missing += 1
+	check(missing == 0, "ghost shows at every aim point (%d of %d missing)" % [missing, samples])

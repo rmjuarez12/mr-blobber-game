@@ -12,6 +12,8 @@ func _initialize() -> void:
 	# Losing focus releases held actions, so test windows never take it.
 	root.unfocusable = true
 	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await create_timer(1.0).timeout
 	var only := _get_option("test")
 	for test in _get_tests():
 		if only.is_empty() or only == test:
